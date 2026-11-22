@@ -1,0 +1,334 @@
+FFmpeg – Common & Useful Commands
+=================================
+
+# Placeholders: input.mp4 / output.mp4 etc. – replace with your file names.
+# Time format: HH:MM:SS(.ms) or plain seconds (e.g. 00:01:30 or 90)
+
+
+# ---------------------------------------------------------
+# INSTALL / BASICS
+# ---------------------------------------------------------
+
+sudo apt install ffmpeg
+# Install ffmpeg + ffprobe (Ubuntu/Debian)
+
+ffmpeg -version
+# Show installed version and enabled libraries
+
+ffmpeg -i input.mp4 output.mkv
+# Basic pattern: -i = input, last argument = output (format guessed from extension)
+
+ffmpeg -hide_banner -y -i input.mp4 output.mp4
+# -hide_banner = less noise, -y = overwrite output without asking (-n = never overwrite)
+
+ffmpeg -codecs
+ffmpeg -formats
+ffmpeg -filters
+# List available codecs / container formats / filters
+
+
+# ---------------------------------------------------------
+# CHECKING METADATA / FILE INFO (ffprobe)
+# ---------------------------------------------------------
+
+ffprobe input.mp4
+# Quick overview: duration, bitrate, streams (video/audio/subtitles), codecs
+
+ffprobe -hide_banner -show_format -show_streams input.mp4
+# Full details of the container and every stream
+
+ffprobe -v quiet -print_format json -show_format -show_streams input.mp4
+# Same as above, as JSON (good for scripts / Python)
+
+ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 input.mp4
+# Print ONLY the duration in seconds
+
+ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of csv=p=0 input.mp4
+# Video codec, resolution and frame rate of the first video stream
+
+ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels,bit_rate -of csv=p=0 input.mp4
+# Audio codec, sample rate, channels and bitrate of the first audio stream
+
+ffprobe -v error -show_entries format_tags -of default=noprint_wrappers=1 input.mp4
+# Show metadata tags (title, creation_time, encoder, ...)
+
+
+# ---------------------------------------------------------
+# CONVERTING VIDEO
+# ---------------------------------------------------------
+
+ffmpeg -i input.mkv -c copy output.mp4
+# Change container only (remux) – no re-encoding, instant, no quality loss
+# (works only if the codecs are supported by the target container)
+
+ffmpeg -i input.mov -c:v libx264 -crf 23 -preset medium -c:a aac -b:a 128k output.mp4
+# Convert to standard H.264/AAC MP4 – plays everywhere
+
+ffmpeg -i input.mp4 -c:v libx265 -crf 28 -tag:v hvc1 -c:a aac output.mp4
+# Convert to H.265/HEVC – ~50% smaller, slower to encode (hvc1 tag = Apple compatibility)
+
+ffmpeg -i input.mp4 -c:v libvpx-vp9 -crf 32 -b:v 0 -c:a libopus output.webm
+# Convert to WebM (VP9 + Opus) – good for websites
+
+ffmpeg -i input.mp4 -c:v libx264 -crf 23 -pix_fmt yuv420p -movflags +faststart -c:a aac output.mp4
+# Web-ready MP4: compatible pixel format + metadata at file start (video starts playing before full download)
+
+# Quality / speed knobs:
+#   -crf N       → quality (x264: 18 = visually lossless, 23 = default, 28 = small; lower = better/bigger)
+#   -preset X    → ultrafast … medium … veryslow (slower = smaller file at same quality)
+#   -b:v 2M      → fixed target bitrate instead of CRF
+#   -c copy      → copy streams without re-encoding (fastest, lossless)
+
+
+# ---------------------------------------------------------
+# EXTRACTING AUDIO FROM VIDEO
+# ---------------------------------------------------------
+
+ffmpeg -i input.mp4 -vn -c:a copy output.m4a
+# Extract audio WITHOUT re-encoding (MP4 usually has AAC → .m4a). Fastest, lossless.
+
+ffmpeg -i input.mp4 -vn -c:a libmp3lame -q:a 2 output.mp3
+# Extract audio as MP3 (-q:a 0 = best … 9 = worst; 2 ≈ 190 kbps VBR)
+
+ffmpeg -i input.mp4 -vn -c:a libmp3lame -b:a 192k output.mp3
+# Extract audio as MP3 with fixed bitrate
+
+ffmpeg -i input.mp4 -vn -c:a pcm_s16le -ar 44100 -ac 2 output.wav
+# Extract audio as uncompressed WAV (16-bit, 44.1 kHz, stereo)
+
+ffmpeg -i input.mp4 -vn -c:a pcm_s16le -ar 16000 -ac 1 output.wav
+# WAV 16 kHz mono – typical input format for speech recognition / voice tools
+
+ffmpeg -i input.mp4 -vn -c:a flac output.flac
+# Extract audio as lossless FLAC
+
+ffmpeg -i input.mp4 -map 0:a:1 -c copy output.m4a
+# Extract the SECOND audio track (indexes start at 0)
+
+ffmpeg -i input.mp4 -an -c:v copy output_noaudio.mp4
+# Remove audio – keep video only (-an = no audio, -vn = no video, -sn = no subtitles)
+
+
+# ---------------------------------------------------------
+# CONVERTING / EDITING AUDIO
+# ---------------------------------------------------------
+
+ffmpeg -i input.wav -c:a libmp3lame -q:a 2 output.mp3
+# WAV → MP3
+
+ffmpeg -i input.m4a -c:a pcm_s16le output.wav
+# M4A/AAC → WAV
+
+ffmpeg -i input.wav -ar 48000 -ac 1 output.wav
+# Change sample rate (-ar) and number of channels (-ac 1 = mono, 2 = stereo)
+
+ffmpeg -i input.mp3 -af "volume=1.5" output.mp3
+# Change volume (1.5 = 150%; also works in dB: volume=6dB / volume=-3dB)
+
+ffmpeg -i input.wav -af loudnorm=I=-16:TP=-1.5:LRA=11 output.wav
+# Normalize loudness (EBU R128) – consistent volume across recordings
+
+ffmpeg -i input.wav -af "highpass=f=80,lowpass=f=8000" output.wav
+# Cut low rumble (<80 Hz) and high hiss (>8 kHz) – simple cleanup for speech
+
+ffmpeg -i input.wav -af afftdn output.wav
+# Basic noise reduction (FFT denoiser)
+
+ffmpeg -i input.wav -af "afade=t=in:st=0:d=2,afade=t=out:st=58:d=2" output.wav
+# Fade in for 2 s at start, fade out for 2 s starting at 58 s
+
+ffmpeg -i input.wav -af silenceremove=start_periods=1:start_threshold=-50dB output.wav
+# Remove leading silence
+
+ffmpeg -i input.wav -af silencedetect=noise=-40dB:d=0.5 -f null -
+# DETECT silence (prints start/end times, writes no file)
+
+
+# ---------------------------------------------------------
+# CUTTING / TRIMMING
+# ---------------------------------------------------------
+
+ffmpeg -ss 00:01:00 -i input.mp4 -t 30 -c copy output.mp4
+# FAST cut: 30 s starting at 1:00, no re-encoding
+# (cut snaps to nearest keyframe → start may be off by a second or two)
+
+ffmpeg -ss 00:01:00 -to 00:02:30 -i input.mp4 -c copy output.mp4
+# FAST cut from 1:00 to 2:30 (both as input options = positions in the original file)
+
+ffmpeg -ss 00:01:00 -to 00:02:30 -i input.mp4 -c:v libx264 -crf 18 -c:a aac output.mp4
+# FRAME-ACCURATE cut – re-encodes, slower but exact
+
+ffmpeg -i input.mp4 -t 10 -c copy output.mp4
+# Keep only the first 10 seconds
+
+ffmpeg -sseof -10 -i input.mp4 -c copy output.mp4
+# Keep only the last 10 seconds
+
+ffmpeg -ss 00:00:30 -to 00:01:00 -i input.mp3 -c copy output.mp3
+# Cut audio files the same way
+
+ffmpeg -i input.mp4 -c copy -f segment -segment_time 600 -reset_timestamps 1 part_%03d.mp4
+# Split into ~10-minute chunks (part_000.mp4, part_001.mp4, ...)
+
+# -ss = start, -to = end position, -t = duration
+# Put -ss BEFORE -i → fast seek. AFTER -i → slow but decodes everything up to that point.
+
+
+# ---------------------------------------------------------
+# CONNECTING (CONCATENATING / MERGING)
+# ---------------------------------------------------------
+
+# 1) Files with the SAME codec/resolution/fps (e.g. clips from the same camera):
+#    create list.txt containing:
+#       file 'part1.mp4'
+#       file 'part2.mp4'
+#       file 'part3.mp4'
+
+for f in part*.mp4; do echo "file '$f'"; done > list.txt
+# Generate list.txt automatically from all matching files (bash)
+
+ffmpeg -f concat -safe 0 -i list.txt -c copy output.mp4
+# Join them without re-encoding (fast, lossless). Also works for audio (mp3, wav, m4a).
+
+# 2) Files with DIFFERENT codecs/formats (same resolution) – re-encodes:
+ffmpeg -i a.mp4 -i b.mp4 -filter_complex "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]" -map "[v]" -map "[a]" output.mp4
+# n = number of files, v=1 a=1 = one video + one audio output stream
+
+ffmpeg -i a.wav -i b.mp3 -filter_complex "[0:a][1:a]concat=n=2:v=0:a=1[a]" -map "[a]" output.wav
+# Join audio files of different formats
+
+ffmpeg -i video.mp4 -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -shortest output.mp4
+# Replace the audio track of a video with another audio file
+
+ffmpeg -i voice.wav -i music.mp3 -filter_complex "[1:a]volume=0.2[bg];[0:a][bg]amix=inputs=2:duration=first" output.wav
+# Mix two audio tracks (background music at 20% under the voice)
+
+
+# ---------------------------------------------------------
+# RESIZING / CROPPING / ROTATING
+# ---------------------------------------------------------
+
+ffmpeg -i input.mp4 -vf scale=1280:-2 -c:a copy output.mp4
+# Resize to 1280 px wide, keep aspect ratio (-2 = auto height, divisible by 2)
+
+ffmpeg -i input.mp4 -vf scale=-2:720 -c:a copy output.mp4
+# Resize to 720p height
+
+ffmpeg -i input.mp4 -vf crop=1080:1080:420:0 -c:a copy output.mp4
+# Crop: crop=width:height:x:y (x,y = top-left corner of the crop area)
+
+ffmpeg -i input.mp4 -vf "crop=ih*9/16:ih" -c:a copy output.mp4
+# Crop horizontal video to vertical 9:16 (centered) – reels/shorts
+
+ffmpeg -i input.mp4 -vf transpose=1 -c:a copy output.mp4
+# Rotate 90° clockwise (transpose=2 → 90° counter-clockwise)
+
+ffmpeg -i input.mp4 -vf "hflip" -c:a copy output.mp4
+# Mirror horizontally (vflip = vertically, "hflip,vflip" = rotate 180°)
+
+
+# ---------------------------------------------------------
+# SPEED / FRAME RATE
+# ---------------------------------------------------------
+
+ffmpeg -i input.mp4 -vf "setpts=0.5*PTS" -af "atempo=2.0" output.mp4
+# 2x faster (video + audio)
+
+ffmpeg -i input.mp4 -vf "setpts=2.0*PTS" -af "atempo=0.5" output.mp4
+# 2x slower
+
+ffmpeg -i input.mp3 -af "atempo=1.25" output.mp3
+# Speed up audio only, pitch preserved (atempo range 0.5–100; chain for more)
+
+ffmpeg -i input.mp4 -vf fps=30 output.mp4
+# Change frame rate to 30 fps
+
+
+# ---------------------------------------------------------
+# IMAGES / THUMBNAILS / GIF
+# ---------------------------------------------------------
+
+ffmpeg -ss 00:00:05 -i input.mp4 -frames:v 1 thumbnail.png
+# Grab a single frame at 5 s as an image
+
+ffmpeg -i input.mp4 -vf fps=1 frame_%04d.png
+# Export one frame per second (frame_0001.png, ...)
+
+ffmpeg -framerate 30 -i img_%03d.png -c:v libx264 -pix_fmt yuv420p output.mp4
+# Build a video from numbered images
+
+ffmpeg -loop 1 -i cover.jpg -i audio.mp3 -c:v libx264 -tune stillimage -c:a aac -pix_fmt yuv420p -shortest output.mp4
+# Static image + audio → video (e.g. for uploading a recording to YouTube)
+
+ffmpeg -ss 5 -t 4 -i input.mp4 -vf "fps=10,scale=480:-1:flags=lanczos" output.gif
+# Make a GIF from a 4-second fragment
+
+
+# ---------------------------------------------------------
+# SUBTITLES
+# ---------------------------------------------------------
+
+ffmpeg -i input.mp4 -i subs.srt -c copy -c:s mov_text output.mp4
+# Add SOFT subtitles (can be turned on/off in the player)
+
+ffmpeg -i input.mp4 -vf subtitles=subs.srt -c:a copy output.mp4
+# BURN subtitles into the image (always visible, re-encodes video)
+
+ffmpeg -i input.mkv -map 0:s:0 subs.srt
+# Extract the first subtitle track to .srt
+
+
+# ---------------------------------------------------------
+# EDITING METADATA
+# ---------------------------------------------------------
+
+ffmpeg -i input.mp4 -metadata title="My title" -metadata comment="Note" -c copy output.mp4
+# Set / change metadata tags (no re-encoding)
+
+ffmpeg -i input.mp3 -metadata artist="Name" -metadata album="Album" -c copy output.mp3
+# Set audio tags (ID3 for mp3)
+
+ffmpeg -i input.mp4 -map_metadata -1 -c copy output.mp4
+# REMOVE all metadata (e.g. GPS location, device info) before sharing
+
+
+# ---------------------------------------------------------
+# STREAM SELECTION (-map)
+# ---------------------------------------------------------
+
+ffmpeg -i input.mkv -map 0 -c copy output.mkv
+# Keep ALL streams (by default ffmpeg keeps only 1 video + 1 audio)
+
+ffmpeg -i input.mkv -map 0:v:0 -map 0:a:1 -c copy output.mp4
+# Pick specific streams: first video + second audio
+
+# Syntax: -map <input_index>:<type>:<stream_index>   type: v = video, a = audio, s = subtitles
+
+
+# ---------------------------------------------------------
+# BATCH PROCESSING (bash)
+# ---------------------------------------------------------
+
+for f in *.mov; do ffmpeg -i "$f" -c:v libx264 -crf 23 -c:a aac "${f%.*}.mp4"; done
+# Convert all .mov files in the folder to .mp4
+
+for f in *.mp4; do ffmpeg -i "$f" -vn -c:a libmp3lame -q:a 2 "${f%.*}.mp3"; done
+# Extract audio from all .mp4 files to .mp3
+
+
+# ---------------------------------------------------------
+# USEFUL FLAGS
+# ---------------------------------------------------------
+
+-y / -n               # Overwrite / never overwrite output
+-hide_banner          # Hide build info at start
+-loglevel error       # Show only errors (quiet, good for scripts)
+-stats                # Show progress even when loglevel is low
+-c copy               # Copy all streams, no re-encoding
+-c:v / -c:a           # Set video / audio codec
+-vf / -af             # Video / audio filter (chain with commas)
+-filter_complex       # Filters with multiple inputs/outputs (concat, mix, overlay)
+-an / -vn / -sn       # Drop audio / video / subtitles
+-shortest             # End output when the shortest input ends
+-threads N            # Limit CPU threads
+-f null -             # Process but write nothing (for analysis/testing)
