@@ -128,3 +128,136 @@ next(it)   # 30
 
 
 
+# ================================================================
+# yield from — delegate to another iterable / generator
+# ================================================================
+def flatten(nested):
+    for item in nested:
+        if isinstance(item, list):
+            yield from flatten(item)   # pass through everything the sub-generator yields
+        else:
+            yield item
+
+list(flatten([1, [2, [3, 4]], 5]))    # [1, 2, 3, 4, 5]
+
+def numbers_then_letters():
+    yield from range(3)               # same as: for x in range(3): yield x
+    yield from "ab"
+
+list(numbers_then_letters())          # [0, 1, 2, 'a', 'b']
+
+
+# ================================================================
+# Generator pipeline — read -> filter -> transform
+# Each stage is lazy: one item flows through all stages at a time.
+# ================================================================
+raw_lines = [
+    "# sensor log",
+    "temp,21.5",
+    "",
+    "temp,23.0",
+    "hum,40",
+    "temp,19.5",
+]
+
+def read_lines(lines):                # stage 1: source (could be an open file)
+    for line in lines:
+        yield line.strip()
+
+def only_temps(lines):                # stage 2: filter
+    for line in lines:
+        if line.startswith("temp,"):
+            yield line
+
+def to_float(lines):                  # stage 3: transform
+    for line in lines:
+        yield float(line.split(",")[1])
+
+pipeline = to_float(only_temps(read_lines(raw_lines)))
+list(pipeline)                        # [21.5, 23.0, 19.5]
+
+# Same with generator expressions:
+temps = (float(l.split(",")[1]) for l in raw_lines if l.startswith("temp,"))
+max(temps)                            # 23.0
+
+
+# ================================================================
+# Infinite generators + itertools.islice
+# ================================================================
+from itertools import islice
+
+def naturals(start=1):
+    n = start
+    while True:                       # never ends on its own...
+        yield n
+        n += 1
+
+list(islice(naturals(), 5))           # [1, 2, 3, 4, 5]  ...so take only what you need
+list(islice(naturals(), 10, 13))      # [11, 12, 13]
+
+def squares():
+    for n in naturals():
+        yield n * n
+
+next(x for x in squares() if x > 50)  # 64  (first match, then stops)
+
+
+# ================================================================
+# iter(callable, sentinel) — call until a value is returned
+# ================================================================
+import io
+
+stream = io.StringIO("abcdefgh")     # behaves like an open text file
+
+# Call stream.read(3) repeatedly until it returns "" (end of data)
+for chunk in iter(lambda: stream.read(3), ""):
+    print(chunk)
+# abc
+# def
+# gh
+
+rolls = iter([4, 2, 6, 1, 6, 3])
+list(iter(lambda: next(rolls), 6))    # [4, 2]  (stops at the first 6)
+
+
+# ================================================================
+# contextlib.contextmanager — context manager from a generator
+# ================================================================
+from contextlib import contextmanager
+
+@contextmanager
+def tag(name):
+    print(f"<{name}>")                # setup   (runs on "with")
+    try:
+        yield name                    # value bound by "as"
+    finally:
+        print(f"</{name}>")           # cleanup (runs even if the block raises)
+
+with tag("b") as t:
+    print("bold text")
+# <b>
+# bold text
+# </b>
+
+try:
+    with tag("i"):
+        raise ValueError("boom")
+except ValueError:
+    pass                              # </i> was still printed
+
+
+# ================================================================
+# Generators are single-pass (exhausted after one use)
+# ================================================================
+gen = (x * 2 for x in range(3))
+list(gen)                             # [0, 2, 4]
+list(gen)                             # []  (already consumed!)
+
+# Need several passes? -> store a list, or create a new generator
+data = [x * 2 for x in range(3)]
+sum(data), max(data)                  # (6, 4)
+
+def doubles(n):
+    return (x * 2 for x in range(n))  # factory: fresh generator per call
+
+list(doubles(3)) == list(doubles(3))  # True

@@ -11,6 +11,10 @@ A collection of concise Python code snippets, examples, and cheat sheets for qui
 - **Files & I/O**: Reading, writing, and handling files. (`Files.py`)
 - **Iterators & Generators**: Custom iterators, generators, and `yield`. (`Iterators ans generators.py`)
 - **String Manipulation**: Formatting (f-strings) and Regular Expressions. (`String formatting and regex.py`)
+- **Exceptions**: try/except/else/finally, raising and chaining, custom exception classes. (`Exceptions.py`)
+- **Functions & Decorators**: Arguments, scope and closures, type hints, and decorators. (`Functions and decorators.py`)
+- **Lists, Tuples & Sets**: Methods, slicing, comprehensions, copying, and set operations. (`Lists, tuples and sets.py`)
+- **Logging & argparse**: Script entry points, logging setup, and command-line arguments. (`Logging and argparse.py`)
 
 ### Libraries & Utilities
 - **Itertools & Datetime**: Working with iterators and date/time manipulations. (`Itertools and datetime.py`)

@@ -142,3 +142,174 @@ re.findall(r"\$\d+\.\d{2}", text_data) # -> ['$12.99']
 # By default, regular expressions are greedy, meaning they try to match the longest possible string. To switch to lazy
 # mode (matching the shortest possible string), you append an extra question mark (?)
 # to the quantifier (e.g., *?, +?, ??, {n,m}?).
+
+
+# ===========================================================
+# f-string format spec — cheat sheet
+# ===========================================================
+from datetime import datetime
+
+x = 42
+pi = 3.14159
+w = 8
+name = "Bob"
+dt = datetime(2024, 5, 17, 14, 30)
+
+f"{x=}"            # → 'x=42' (debug: name + value, Python 3.8+)
+f"{x + 1 = }"      # → 'x + 1 = 43'
+f"{name!r}"        # → "'Bob'" (uses repr())
+
+# Alignment: < left, > right, ^ center (width 10)
+f"[{name:<10}]"    # → '[Bob       ]'
+f"[{name:>10}]"    # → '[       Bob]'
+f"[{name:^10}]"    # → '[   Bob    ]'
+f"{name:*^20}"     # → '********Bob*********' (custom fill character)
+f"[{x:{w}}]"       # → '[      42]' (nested: width taken from a variable)
+
+# Numbers
+f"{x:05d}"         # → '00042' (zero padding)
+f"{1234567:,}"     # → '1,234,567' (thousands separator)
+f"{1234567:_}"     # → '1_234_567'
+f"{pi:.2f}"        # → '3.14'
+f"{0.256:.1%}"     # → '25.6%' (multiplies by 100)
+f"{1234.5:e}"      # → '1.234500e+03' (scientific)
+f"{1234.5:.2e}"    # → '1.23e+03'
+f"{255:x} {255:b}" # → 'ff 11111111' (hex, binary)
+f"{-3:+d} {3:+d}"  # → '-3 +3' (always show sign)
+
+# Dates (same codes as strftime)
+f"{dt:%Y-%m-%d}"   # → '2024-05-17'
+f"{dt:%d.%m.%Y %H:%M}"  # → '17.05.2024 14:30'
+
+# Table-like output
+for item, price in [("coffee", 12.5), ("tea", 8.99)]:
+    print(f"{item:<8}{price:>8.2f}")
+# coffee     12.50
+# tea         8.99
+
+
+# ===========================================================
+# More str methods
+# ===========================================================
+"key=value=x".partition("=")       # → ('key', '=', 'value=x') (split at FIRST)
+"key=value=x".rpartition("=")      # → ('key=value', '=', 'x')
+"a/b/c/file.txt".rsplit("/", maxsplit=1)  # → ['a/b/c', 'file.txt']
+"7".zfill(3)                       # → '007'
+"line1\nline2\r\nline3".splitlines()  # → ['line1', 'line2', 'line3']
+"banana".count("a")                # → 3
+"Straße".casefold() == "STRASSE".casefold()  # → True (stronger than lower())
+
+"2024".isdigit()                   # → True
+"abc".isalpha()                    # → True
+"abc123".isalnum()                 # → True
+"12.5".isdigit()                   # → False (dot is not a digit)
+
+"img_001.png".removeprefix("img_")  # → '001.png' (Python 3.9+)
+"img_001.png".removesuffix(".png")  # → 'img_001'
+"report.csv".removesuffix(".txt")   # → 'report.csv' (no match -> unchanged)
+# NOTE: "abc123".strip("abc") removes CHARACTERS, removeprefix removes a STRING
+
+
+# ===========================================================
+# textwrap — dedent, shorten, fill
+# ===========================================================
+import textwrap
+
+def usage():
+    return textwrap.dedent("""\
+        Usage:
+          run --fast
+        """)                        # removes the common leading indentation
+
+usage()                            # → 'Usage:\n  run --fast\n'
+
+long_text = "Python is a programming language that lets you work quickly"
+textwrap.shorten(long_text, width=30)  # → 'Python is a programming [...]'
+textwrap.shorten(long_text, width=30, placeholder="...")  # → 'Python is a programming...'
+textwrap.fill(long_text, width=25)
+# → 'Python is a programming\nlanguage that lets you\nwork quickly'
+print(textwrap.fill(long_text, width=25, initial_indent="> ", subsequent_indent="> "))
+# > Python is a programming
+# > language that lets you
+# > work quickly
+
+
+# ===========================================================
+# Regex — named groups and groupdict()
+# ===========================================================
+import re
+
+sample = "Order #1042 shipped on 2024-05-17"
+
+m = re.search(r"(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})", sample)
+m.group("year")                    # → '2024'
+m.groupdict()                      # → {'year': '2024', 'month': '05', 'day': '17'}
+m.span()                           # → (23, 33) (start, end of the whole match)
+
+
+# ===========================================================
+# Regex — finditer() with positions
+# ===========================================================
+import re
+
+sample = "cat bat rat"
+
+for m in re.finditer(r"\w+at", sample):
+    print(m.group(), m.span())
+# cat (0, 3)
+# bat (4, 7)
+# rat (8, 11)
+
+[m.start() for m in re.finditer(r"a", sample)]   # → [1, 5, 9]
+
+
+# ===========================================================
+# Regex — flags: IGNORECASE, MULTILINE
+# ===========================================================
+import re
+
+sample = "Error: disk\nwarning: cpu\nERROR: net"
+
+re.findall(r"^error: (\w+)", sample)                    # → [] (^ = start of the string only)
+re.findall(r"^error: (\w+)", sample, re.IGNORECASE)     # → ['disk']
+re.findall(r"^error: (\w+)", sample, re.I | re.M)       # → ['disk', 'net']
+# re.M (MULTILINE): ^ and $ match at the start/end of EVERY line
+# re.S (DOTALL):    . also matches "\n"
+
+
+# ===========================================================
+# Regex — re.sub with a function as replacement
+# ===========================================================
+import re
+
+sample = "apple 3, pear 10, plum 7"
+
+re.sub(r"\d+", lambda m: str(int(m.group()) * 2), sample)
+# → 'apple 6, pear 20, plum 14'
+
+def to_upper(m):
+    return m.group(1).upper()
+
+re.sub(r"_(\w)", to_upper, "snake_case_name")   # → 'snakeCaseName'
+re.sub(r"(\w+)@(\w+)", r"\2 at \1", "joe@home")  # → 'home at joe' (backreferences)
+
+
+# ===========================================================
+# Regex — lookahead (?=...) and re.escape
+# ===========================================================
+import re
+
+sample = "100USD 250EUR 75USD"
+
+re.findall(r"\d+(?=USD)", sample)  # → ['100', '75'] (followed by USD, USD not consumed)
+re.findall(r"\d+(?!\d|USD)", sample)  # → ['250'] (negative lookahead)
+
+# Password rule: at least one digit AND one uppercase letter, length >= 8
+pattern = r"^(?=.*\d)(?=.*[A-Z]).{8,}$"
+bool(re.match(pattern, "Secret123"))   # → True
+bool(re.match(pattern, "secret123"))   # → False
+
+# re.escape: treat user text literally (., $, ( etc. lose their meaning)
+user_text = "1+1=2 (ok?)"
+re.escape(user_text)               # → '1\\+1=2\\ \\(ok\\?\\)'
+bool(re.search(re.escape(user_text), "result: 1+1=2 (ok?)"))  # → True
