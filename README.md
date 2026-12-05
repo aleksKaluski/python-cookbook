@@ -23,6 +23,9 @@ A collection of concise Python code snippets, examples, and cheat sheets for qui
 ### Version Control
 - **Git Commands**: A quick reference for essential git commands. (`git commands`)
 
+### Audio & Video
+- **FFmpeg Commands**: Converting, cutting, joining and inspecting audio/video files with ffmpeg and ffprobe. (`ffmpeg_commands.txt`)
+
 ## 🚀 Usage
 
 These files are standalone scripts. You can run them directly to see the output or copy snippets into your own projects.
